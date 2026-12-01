@@ -313,7 +313,7 @@ function phoneLast(code) {
   const last = {}, temps = {}, scale = {};
   const putT = (k, t, ts) => { if (t === '' || t == null || !isFinite(Number(t)) || !isFinite(ts)) return; if (!temps[k] || ts > temps[k].ts) temps[k] = { temp: Number(t), ts: ts }; };
   /* latest level overall, plus the latest level for each machine status (running / not running levels are compared only with the same status) */
-  const put = (k, level, ts, t, stt, rec) => { putT(k, t, ts); if (!isFinite(level) || !isFinite(ts)) return; const L = Math.round(Number(level)), s = stt === 'stop' ? 'stop' : stt === 'run' ? 'run' : (last[k] && last[k].status) || ''; if (!last[k] || ts > last[k].ts) last[k] = Object.assign({}, last[k] || {}, { level: L, ts: ts, status: s, rec: String(rec || '').trim().toUpperCase().slice(0, 20) }); if (s) { const by = last[k].by = last[k].by || {}; if (!by[s] || ts > by[s].ts) by[s] = { level: L, ts: ts, rec: String(rec || '').trim().toUpperCase().slice(0, 20) }; } };
+  const put = (k, level, ts, t, stt, rec) => { putT(k, t, ts); if (!isFinite(level) || !isFinite(ts)) return; const L = Math.round(Number(level)), s = stt === undefined ? ((last[k] && last[k].status) || 'run') : (/^(stop|หยุด|ไม่ใช้งาน|เครื่องจักรหยุด)/i.test(String(stt)) ? 'stop' : 'run'); /* a reading without a status counts as running (same rule as the PC) */ if (!last[k] || ts > last[k].ts) last[k] = Object.assign({}, last[k] || {}, { level: L, ts: ts, status: s, rec: String(rec || '').trim().toUpperCase().slice(0, 20) }); if (s) { const by = last[k].by = last[k].by || {}; if (!by[s] || ts > by[s].ts) by[s] = { level: L, ts: ts, rec: String(rec || '').trim().toUpperCase().slice(0, 20) }; } };
   try { const txt = dbRead_(); if (txt) { const db = JSON.parse(txt); (db.records || []).forEach(r => { if (r && r.systemType && r.level != null) put(r.systemType, Number(r.level), Number(r.ts), r.temperature, r.status, r.recorder); });
     const sc = db.config && db.config.sys; if (sc) SYS.forEach(x => { const o = sc[x[0]]; if (o && isFinite(o.yMin) && isFinite(o.yMax)) scale[x[0]] = { lo: Number(o.yMin), hi: Number(o.yMax), low: isFinite(o.low) ? Number(o.low) : Number(o.yMin), lowStop: isFinite(o.lowStop) ? Number(o.lowStop) : LOW_STOP_[x[0]] }; }); } } catch (e) { }
   const ss = SpreadsheetApp.getActiveSpreadsheet(), ib = ss.getSheetByName(INBOX);
@@ -747,7 +747,7 @@ function submitEvent(code, e) {
   } finally { lock.releaseLock(); }
 }
 
-const SERVER_VER = 'v1.9.9';
+const SERVER_VER = 'v1.9.10';
 /* phone check page asks this to prove the phone can reach the sheet */
 function phoneCheck() {
   const p = PropertiesService.getScriptProperties();

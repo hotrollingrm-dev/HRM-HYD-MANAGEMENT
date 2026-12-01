@@ -202,7 +202,7 @@ textarea{width:100%;min-height:84px;border:1px solid var(--well-line);border-rad
 .fld.hot input,.fld.t.hot input{color:#FFB3B5;text-shadow:0 0 10px rgba(255,90,95,.6)}.fld.hot .k span:first-child,.fld.t.hot .k span:first-child{color:var(--bad);font-weight:600}
 .kwarn{margin:-2px 0 8px;padding:7px 10px;border-radius:10px;background:rgba(255,90,95,.14);border:1px solid rgba(255,90,95,.5);color:#FFC2C3;font-size:13px;font-weight:600;animation:slidein 260ms var(--ease-enter) both}
 .pvw{margin-top:2px;font-size:10px;line-height:1.3;color:var(--fg3);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.pvw.old{color:var(--warn)}
-.rf{white-space:nowrap;margin-left:auto;display:inline-flex;align-items:center;gap:6px;height:30px;padding:0 10px;border-radius:999px;border:1px solid rgba(255,255,255,.12);background:rgba(255,255,255,.04);color:var(--fg2,#cfd6e4);font:inherit;font-size:11.5px}.rf svg{width:14px;height:14px}.rf.busy svg{animation:rfspin .8s linear infinite}.rf.done{border-color:rgba(70,200,120,.45)}@keyframes rfspin{to{transform:rotate(360deg)}}
+.rf{white-space:nowrap;margin-left:auto;display:inline-flex;align-items:center;gap:6px;height:30px;padding:0 10px;border-radius:999px;border:1px solid rgba(255,255,255,.12);background:rgba(255,255,255,.04);color:var(--fg2,#cfd6e4);font:inherit;font-size:11.5px}.rf svg{width:14px;height:14px}.rf.busy svg{animation:rfspin .8s linear infinite}.rf.done{border-color:rgba(70,200,120,.45)}.rf.stale{border-color:var(--warn);color:var(--warn)}@keyframes rfspin{to{transform:rotate(360deg)}}
 .ph .rf+.dots{margin-left:8px}
 .dtw{margin-top:10px;display:flex;align-items:center;gap:8px;padding:8px 10px;border-radius:10px;border:1px solid var(--warn);background:rgba(255,181,71,.08);color:var(--warn);font-size:12px;line-height:1.35}.dtw b{font-weight:600}.dtw button{margin-left:auto;flex:none;height:30px;padding:0 10px;border-radius:8px;border:0;background:var(--warn);color:#1a1205;font:inherit;font-size:12px;font-weight:600}
 #f-date.offnow{border-color:var(--warn)!important;color:var(--warn)}
@@ -312,17 +312,19 @@ var BOOT={machine:'HRM Process',dayStart:'08:00',dayEnd:'20:00',recorders:[],mem
 var DROP_REASONS=[['narrow','รีดงานหน้าแคบ มีการใช้น้ำมันเยอะ'],['liner','รีดงาน Liner (มีการตัด+Edger) มีการใช้น้ำมันเยอะ'],['slow_return','น้ำมันไหลกลับแทงก์ช้า'],['mt_drain','มี Drain จาก Maintenance'],['leak','น้ำมันรั่ว'],['parts','เปลี่ยน/ซ่อมอุปกรณ์'],['other','ระบุเอง']];
 var LAST={last:{},rates:{servo:5,auxiliary:4,lubrication:4}};try{var _l=JSON.parse(localStorage.getItem('hrmMob_last')||'null');if(_l&&_l.last)LAST=_l}catch(_){}
 function saveLast(){try{localStorage.setItem('hrmMob_last',JSON.stringify(LAST))}catch(_){}}
-function loadLast(){if(typeof call!=='function')return;_lastAt=Date.now();return call('phoneLast',[getCode()]).then(function(r){if(r&&r.ok){LAST={last:r.last||{},rates:r.rates||LAST.rates,scale:r.scale||{},tempHigh:r.tempHigh,tempHighs:r.tempHighs||{},swing:r.swing||{}};saveLast();dropUI();return true}return false},function(){return false})}
+function loadLast(){if(typeof call!=='function')return;_lastAt=Date.now();return call('phoneLast',[getCode()]).then(function(r){if(r&&r.ok){LAST={at:Date.now(),last:r.last||{},rates:r.rates||LAST.rates,scale:r.scale||{},tempHigh:r.tempHigh,tempHighs:r.tempHighs||{},swing:r.swing||{}};saveLast();dropUI();return true}return false},function(){return false})}
 function readTs(date,time,shift){var d=/^(\d{4})-(\d{2})-(\d{2})$/.exec(date||''),t=/^(\d{1,2}):(\d{2})$/.exec(time||'');if(!d||!t)return null;var ms=Date.UTC(+d[1],+d[2]-1,+d[3],+t[1],+t[2])-7*3600000;
   if(shift==='night'&&(+t[1]*60+ +t[2])<hm(BOOT.dayStart))ms+=86400000;return ms}
-function drops(){var ts=readTs(document.getElementById('f-date')?document.getElementById('f-date').value:'',val('f-time'),st.shift),out=[];if(ts==null)return out;
+/* values cached on this phone that were not refreshed from the server for 6 h are not trusted for drop warnings */
+function lastStale(){return !LAST.at||Date.now()-LAST.at>6*3600000}
+function drops(){if(lastStale())return [];var ts=readTs(document.getElementById('f-date')?document.getElementById('f-date').value:'',val('f-time'),st.shift),out=[];if(ts==null)return out;
   SYS.forEach(function(s){var v=val('f-'+s[2]),p=prevBase(s[0]);if(v===''||isNaN(+v)||!p)return;var hrs=(ts-p.ts)/3600000;if(hrs<0.25||hrs>26)return;var d=p.level-(+v),rate=d/hrs,lim=+LAST.rates[s[0]]||5;
     var sw=LAST.swing&&LAST.swing[s[0]]&&isFinite(+LAST.swing[s[0]].max)?+LAST.swing[s[0]].max:200;
     if(d>sw)out.push({id:s[0],name:s[1],drop:Math.round(d),hrs:Math.round(hrs*10)/10,rate:Math.round(rate*10)/10,from:p.level})});return out}
 function dropUI(clicked){try{paintCols()}catch(_){}try{dtCheck()}catch(_){}var c=document.getElementById('drop-card');if(!c)return;var l=st.mode==='act'?[]:drops();c.hidden=!l.length;if(!l.length){return}
   document.getElementById('drop-list').innerHTML=l.map(function(x){return '<div class="drop-it"><b>'+esc(x.name)+'</b><span>'+x.from+' → '+(x.from-x.drop)+' L · ลด '+x.drop+' L ใน '+x.hrs+' ชม. ('+x.rate+' L/ชม.)</span></div>'}).join('');
   var tx=document.getElementById('f-droptext');tx.hidden=st.drop!=='other';if(clicked&&st.drop==='other')tx.focus()}
-var PAGE_VER='v1.9.9';
+var PAGE_VER='v1.9.10';
 /* the team comes from the recorder's name (Settings → Members & teams on the PC) */
 function teamOf(n){var k=String(n||'').toUpperCase(),l=BOOT.members||[];for(var i=0;i<l.length;i++)if(l[i].name===k)return l[i].team||'';return ''}
 function teamShow(){var t=teamOf(document.getElementById('f-rec')?document.getElementById('f-rec').value:''),el=document.getElementById('team-badge');st.team=t;if(el){el.textContent=t?'ทีม '+t+' · Team '+t:'ทีมจะขึ้นเองตามชื่อ';el.className='team-badge'+(t?' on':'')}}
@@ -651,7 +653,7 @@ var _flash={};
 function paintCols(){if(!document.getElementById('col-servo'))return;var dl=st.mode==='act'?[]:drops(),dk={};dl.forEach(function(x){dk[x.id]=1});var n=0;
   SYS.forEach(function(s){var k=s[0],L=val('f-'+s[2]),T=val('f-'+s[3]),pl=prevL(k),pt=prevT(k);if(L!=='')n++;if(T!=='')n++;
     var li=document.getElementById('f-'+s[2]),ti=document.getElementById('f-'+s[3]);li.placeholder=pl!=null?fmtN(pl):'—';ti.placeholder=pt!=null?pt.toFixed(1):'—';
-    var pb=prevBase(k),ageH=pb&&isFinite(pb.ts)?(Date.now()-pb.ts)/3600000:0,old=ageH>26;document.getElementById('pv-'+k).textContent=(st.status==='stop'?'ก่อน (ไม่ใช้งาน) ':'ก่อน ')+(pl!=null?fmtN(pl):'—');var pw=document.getElementById('pw-'+k);if(pw){pw.textContent=pb?whenTxt(pb)+(old?' · '+(ageH<48?'เมื่อวาน':Math.floor(ageH/24)+' วันก่อน'):''):'';pw.classList.toggle('old',old)}
+    var pb=prevBase(k),ageH=pb&&isFinite(pb.ts)?(Date.now()-pb.ts)/3600000:0,old=ageH>26;document.getElementById('pv-'+k).textContent=(st.status==='stop'?'ก่อน (ไม่ใช้งาน) ':'ก่อน ')+(pl!=null?fmtN(pl):'—');var pw=document.getElementById('pw-'+k);if(pw){pw.textContent=pb?whenTxt(pb)+(old?' · '+(ageH<48?'เมื่อวาน':Math.floor(ageH/24)+' วันก่อน'):''):'';pw.classList.toggle('old',old);if(lastStale()&&pw){pw.textContent='ค่าในเครื่องยังไม่อัปเดต · กดปุ่มดึงค่าล่าสุด';pw.classList.add('old')}}var rb=document.getElementById('rf');if(rb)rb.classList.toggle('stale',lastStale());
     var c=document.getElementById('d-'+k),lv=L!==''&&!isNaN(+L)?+L:null;
     if(lv!=null&&pl!=null&&!old&&String(Math.round(lv)).length>=String(Math.round(pl)).length){var d=Math.round(lv-pl);c.hidden=false;c.textContent=(d>0?'+':d<0?'−':'±')+fmtN(Math.abs(d));c.className='dchip'+(dk[k]?' bad':d>0?' up':'')}else c.hidden=true;
     var tv=T!==''&&!isNaN(+T)?+T:null,tf=ti.closest('.fld'),hot=tv!=null&&tv>tHigh(k);tf.classList.toggle('hot',hot);tf.querySelector('.k span').textContent=hot?'สูงเกิน '+tHigh(k)+'°':'อุณหภูมิ';var lf=li.closest('.fld'),lo=lowNow(k),under=lv!=null&&String(Math.round(lv)).length>=String(lo).length&&lv<lo;lf.classList.toggle('hot',under);lf.querySelector('.k span').textContent=under?'ต่ำกว่า '+fmtN(lo):'ระดับ';
