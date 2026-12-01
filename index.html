@@ -284,6 +284,17 @@ textarea{width:100%;min-height:84px;border:1px solid var(--well-line);border-rad
 @keyframes scan{0%{opacity:1;transform:translateY(-130px)}100%{opacity:0;transform:translateY(100vh)}}
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation-duration:.01ms!important;animation-iteration-count:1!important;transition-duration:.01ms!important}}
 @media (max-width:360px){.fld input{font-size:19px}.fld.t input{font-size:17px}.disp .big{font-size:34px}}
+/* unslop polish: one accent (cyan) for 'what to press next'; status colours keep their meaning; no decorative lights */
+.ph .dots{display:none}
+.ph .dots.fd{display:flex;gap:6px}.dots.fd i{width:8px;height:8px;background:#3A4049;box-shadow:none;transition:background-color 200ms}.dots.fd i.on{background:var(--run);box-shadow:none}
+.btn{background:var(--pri);color:#04202A;box-shadow:0 8px 18px rgba(0,0,0,.45)}.btn svg{stroke:currentColor}.btn .ring circle:first-child{stroke:rgba(4,32,42,.2)}#ring{stroke:#04202A}.btn .ring text,#ring-t{fill:#04202A;color:#04202A}
+.btn::before,.btn.ready::before{display:none;animation:none}
+.btn.act{background:var(--run);color:#06210F;box-shadow:0 8px 18px rgba(0,0,0,.45)}
+.nx{background:var(--pri);box-shadow:0 3px 0 #0E6D84}
+.seg.teams button[aria-pressed="true"]{color:#0E1116;background:#E6EBF1;box-shadow:none}
+.mode button small{display:none}
+.delta{font-size:12px;color:var(--fg2)}.pvw{font-size:11px}
+input.fv::placeholder{color:var(--fg3);opacity:.5}
 </style>
 </head>
 <body>
@@ -324,7 +335,7 @@ function drops(){if(lastStale())return [];var ts=readTs(document.getElementById(
 function dropUI(clicked){try{paintCols()}catch(_){}try{dtCheck()}catch(_){}var c=document.getElementById('drop-card');if(!c)return;var l=st.mode==='act'?[]:drops();c.hidden=!l.length;if(!l.length){return}
   document.getElementById('drop-list').innerHTML=l.map(function(x){return '<div class="drop-it"><b>'+esc(x.name)+'</b><span>'+x.from+' → '+(x.from-x.drop)+' L · ลด '+x.drop+' L ใน '+x.hrs+' ชม. ('+x.rate+' L/ชม.)</span></div>'}).join('');
   var tx=document.getElementById('f-droptext');tx.hidden=st.drop!=='other';if(clicked&&st.drop==='other')tx.focus()}
-var PAGE_VER='v1.9.10';
+var PAGE_VER='v1.9.11';
 /* the team comes from the recorder's name (Settings → Members & teams on the PC) */
 function teamOf(n){var k=String(n||'').toUpperCase(),l=BOOT.members||[];for(var i=0;i<l.length;i++)if(l[i].name===k)return l[i].team||'';return ''}
 function teamShow(){var t=teamOf(document.getElementById('f-rec')?document.getElementById('f-rec').value:''),el=document.getElementById('team-badge');st.team=t;if(el){el.textContent=t?'ทีม '+t+' · Team '+t:'ทีมจะขึ้นเองตามชื่อ';el.className='team-badge'+(t?' on':'')}}
@@ -359,7 +370,7 @@ var ACTS=[['refill','เติมน้ำมัน','Refill','#17904F',IC('<pat
 var PHONE_ACTS=['refill'];ACTS=ACTS.filter(function(a){return PHONE_ACTS.indexOf(a[0])>=0});
 var ONE_ACT=ACTS.length===1;
 function actTitle(A){return A[0]==='refill'?'บันทึกการเติมน้ำมัน':'บันทึก'+A[1]}
-function actBtn(A){return A[0]==='refill'?'บันทึกการเติม · Save refill':'บันทึก'+A[1]+' · Save'}
+function actBtn(A){return A[0]==='refill'?'บันทึกการเติม':'บันทึก'+A[1]}
 function actDone(A){return A[0]==='refill'?'บันทึกการเติมเรียบร้อย':'บันทึก'+A[1]+'เรียบร้อย'}
 var hm=function(s){var p=String(s).split(':');return (+p[0]||0)*60+(+p[1]||0)};
 var pad=function(n){return (n<10?'0':'')+n};
@@ -389,9 +400,10 @@ function form(){var ns=nowShift();st.shift=ns.shift;st.date=ns.date;var d=new Da
   '<div class="pend" id="pend"><span id="pend-t"></span><button onclick="flush(true)">ส่งตอนนี้</button></div>'+
   '<div class="card"><div class="ph"><h2>กะทำงาน</h2><small>Shift</small><span class="dots"><i></i><i></i><i></i></span></div><div class="row"><div><label class="lbl" for="f-date">วันที่ของกะ<span>Date</span></label><input type="date" id="f-date" value="'+st.date+'" max="'+ymd(d)+'"></div><div><label class="lbl" for="f-time">เวลาที่ตรวจ<span>24 ชม.</span></label><input id="f-time" inputmode="numeric" maxlength="5" value="'+pad(d.getHours())+':'+pad(d.getMinutes())+'"></div></div>'+
   '<div style="margin-top:10px"><span class="lbl">กะ<span>Shift</span></span><div class="seg" id="seg-shift"><button data-v="day">กะเช้า<small>'+BOOT.dayStart+'–'+BOOT.dayEnd+'</small></button><button data-v="night">กะดึก<small>'+BOOT.dayEnd+'–'+BOOT.dayStart+'</small></button></div></div>'+
+  '<div style="margin-top:12px" id="statuswrap"><span class="lbl">สถานะเครื่องจักร<span>Machine status</span></span><div class="seg st" id="seg-status"><button data-v="run">ใช้งาน</button><button data-v="stop">ไม่ใช้งาน</button></div></div>'+
   '<div class="dtw" id="dt-warn" role="status" hidden><span>วันที่/กะ <b>ไม่ใช่กะปัจจุบัน</b><br>ตอนนี้คือ <b id="dt-now"></b></span><button type="button" onclick="useNow()">ใช้กะปัจจุบัน</button></div></div>';
   h+='<div id="m-read">';
-  h+='<div class="card"><div class="ph"><h2 style="white-space:nowrap">ระบบไฮดรอลิก</h2><button type="button" class="rf" id="rf" onclick="refreshNow()" aria-label="ดึงค่าล่าสุด"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 11a8 8 0 1 0-2.3 5.7"/><path d="M20 4v7h-7"/></svg><span id="rf-t">ค่าล่าสุด</span></button><span class="dots"><i></i><i></i><i></i></span></div><div class="tanks3">'+colsHTML()+'</div></div>';
+  h+='<div class="card"><div class="ph"><h2 style="white-space:nowrap">ระบบไฮดรอลิก</h2><button type="button" class="rf" id="rf" onclick="refreshNow()" aria-label="ดึงค่าล่าสุด"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 11a8 8 0 1 0-2.3 5.7"/><path d="M20 4v7h-7"/></svg><span id="rf-t">ค่าล่าสุด</span></button><span class="dots fd" id="fill-dots" aria-hidden="true"><i data-k="servo"></i><i data-k="auxiliary"></i><i data-k="lubrication"></i></span></div><div class="tanks3">'+colsHTML()+'</div></div>';
   h+='<div class="card c-drop" id="drop-card" hidden><span class="lbl">ระดับน้ำมันลดลงผิดปกติ · ระบุสาเหตุ<span>Abnormal drop</span></span><div class="drop-list" id="drop-list"></div>'+
     '<div class="reasons" id="dropreasons">'+DROP_REASONS.map(function(r){return '<button type="button" data-v="'+r[0]+'"><i></i><span>'+r[1]+'</span></button>'}).join('')+'</div><textarea id="f-droptext" placeholder="พิมพ์สาเหตุที่ลดผิดปกติ…" maxlength="200" hidden></textarea></div>';
   h+='</div><div id="m-act" hidden><div class="card"'+(ONE_ACT?' hidden':'')+'><span class="lbl">เหตุการณ์<span>Action</span></span><div class="acts" id="seg-act">'+ACTS.map(function(a){return '<button type="button" data-v="'+a[0]+'" style="--ac:'+a[3]+'">'+a[4]+'<span>'+a[1]+'<small>'+a[2]+'</small></span></button>'}).join('')+'</div></div>'+
@@ -408,11 +420,11 @@ function form(){var ns=nowShift();st.shift=ns.shift;st.date=ns.date;var d=new Da
   h+='<div class="card"><div class="ph"><h2>ผู้บันทึก</h2><small>Recorder · เลือกทีมแล้วแตะชื่อ</small><span class="dots"><i></i><i></i><i></i></span></div>'+
   '<input id="f-rec" class="vh" readonly tabindex="-1" aria-hidden="true" value="'+esc((BOOT.recorders||[]).indexOf(LS.get('rec'))>=0?LS.get('rec'):'')+'"><div class="seg teams" id="seg-team"></div><div class="names" id="rec-chips"></div>'+
   '<div class="team-badge" id="team-badge" hidden></div>'+
-  '<div style="margin-top:10px" id="statuswrap"><span class="lbl">สถานะเครื่องจักร<span>Machine status</span></span><div class="seg st" id="seg-status"><button data-v="run">ใช้งาน</button><button data-v="stop">ไม่ใช้งาน</button></div></div></div>'+
+  '</div>'+
   '<div class="card"><span class="lbl">ส่งล่าสุด<span>Recent</span></span><div class="recent" id="recent"><div><span>กำลังโหลด…</span></div></div></div>'+
   '<div class="who"><span>ข้อมูลจะเข้าโปรแกรมบนคอมอัตโนมัติ · '+PAGE_VER+'</span><button onclick="logout()">เปลี่ยนรหัสทีม</button></div>';
   document.getElementById('app').innerHTML=h;
-  document.body.insertAdjacentHTML('beforeend','<div class="bar" id="bar"><div class="in"><div class="err" id="err"></div><button class="btn" id="send" onclick="send()"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>บันทึก · Save</button></div></div>');
+  document.body.insertAdjacentHTML('beforeend','<div class="bar" id="bar"><div class="in"><div class="err" id="err"></div><button class="btn" id="send" onclick="send()"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>บันทึก</button></div></div>');
   segs();modeUI();recSetup();['f-before','f-after'].forEach(function(id){document.getElementById(id).addEventListener('input',leakCalc)});var t=document.getElementById('f-time');t.addEventListener('input',function(){var v=t.value.replace(/[^0-9]/g,'').slice(0,4);if(v.length>=3)v=v.slice(0,2)+':'+v.slice(2);t.value=v});
   document.querySelectorAll('input,textarea,select').forEach(function(i){i.addEventListener(i.tagName==='SELECT'?'change':'input',function(){i.classList.remove('bad');showErr('')})});
   document.getElementById('recent').addEventListener('click',function(e){var b=e.target.closest&&e.target.closest('[data-x]');if(b)takeBack(b.dataset.id,b.dataset.x==='edit')});
@@ -458,7 +470,7 @@ function modeUI(changed){var ac=st.mode==='act';if(typeof kClose==='function'&&c
   var s=SYS.filter(function(x){return x[0]===st.rsys})[0];document.getElementById('oilname').innerHTML=s?'น้ำมัน · Oil: <b>'+esc(s[5])+'</b>':'เลือกระบบก่อน · Select a system';
   var tx=document.getElementById('f-rtext');tx.hidden=st.reason!=='other';if(changed==='reason'&&st.reason==='other')tx.focus();leakCalc();showErr('')}
 function leakCalc(){var el=document.getElementById('leakamt');if(!el)return;var B=+val('f-before'),A=+val('f-after');var on=st.act==='leak'&&val('f-before')!==''&&val('f-after')!==''&&B>A;el.hidden=!on;if(on)el.innerHTML='น้ำมันหายไปประมาณ <b>'+(Math.round((B-A)*10)/10)+' L</b>'}
-function sendLabel(){return '<svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 12.5 20 4l-5 16-3.2-6.4z"/><path d="m11.8 13.6 3.6-4"/></svg>'+(st.mode==='act'?actBtn(actOf()):'ส่งข้อมูล · Send'+
+function sendLabel(){return '<svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 12.5 20 4l-5 16-3.2-6.4z"/><path d="m11.8 13.6 3.6-4"/></svg>'+(st.mode==='act'?actBtn(actOf()):'ส่งข้อมูล'+
   '<svg class="ring" viewBox="0 0 44 44"><circle cx="22" cy="22" r="18" fill="none" stroke="rgba(255,255,255,.22)" stroke-width="4"/><circle id="ring" cx="22" cy="22" r="18" fill="none" stroke="#fff" stroke-width="4" stroke-linecap="round" transform="rotate(-90 22 22)" stroke-dasharray="113.1" stroke-dashoffset="113.1" style="transition:stroke-dashoffset 400ms var(--ease-enter)"/><text id="ring-t" x="22" y="27" text-anchor="middle" font-family="Chakra,sans-serif" font-weight="700" font-size="13" fill="#fff">0</text></svg>')}
 function stepT(d){var i=document.getElementById('f-tanks');var v=Math.max(1,Math.min(50,(parseInt(i.value,10)||0)+d));i.value=v;st.tanks=v;i.classList.remove('bad');vizRender()}
 /* recorder: pick the team (A/B/C), then tap the name. Starts on the team working this shift */
@@ -652,8 +664,8 @@ function setTemp(k,t){var el=document.getElementById('nd-'+k);if(el)el.style.tra
 var _flash={};
 function paintCols(){if(!document.getElementById('col-servo'))return;var dl=st.mode==='act'?[]:drops(),dk={};dl.forEach(function(x){dk[x.id]=1});var n=0;
   SYS.forEach(function(s){var k=s[0],L=val('f-'+s[2]),T=val('f-'+s[3]),pl=prevL(k),pt=prevT(k);if(L!=='')n++;if(T!=='')n++;
-    var li=document.getElementById('f-'+s[2]),ti=document.getElementById('f-'+s[3]);li.placeholder=pl!=null?fmtN(pl):'—';ti.placeholder=pt!=null?pt.toFixed(1):'—';
-    var pb=prevBase(k),ageH=pb&&isFinite(pb.ts)?(Date.now()-pb.ts)/3600000:0,old=ageH>26;document.getElementById('pv-'+k).textContent=(st.status==='stop'?'ก่อน (ไม่ใช้งาน) ':'ก่อน ')+(pl!=null?fmtN(pl):'—');var pw=document.getElementById('pw-'+k);if(pw){pw.textContent=pb?whenTxt(pb)+(old?' · '+(ageH<48?'เมื่อวาน':Math.floor(ageH/24)+' วันก่อน'):''):'';pw.classList.toggle('old',old);if(lastStale()&&pw){pw.textContent='ค่าในเครื่องยังไม่อัปเดต · กดปุ่มดึงค่าล่าสุด';pw.classList.add('old')}}var rb=document.getElementById('rf');if(rb)rb.classList.toggle('stale',lastStale());
+    var li=document.getElementById('f-'+s[2]),ti=document.getElementById('f-'+s[3]);li.placeholder='—';var fdi=document.querySelector('#fill-dots i[data-k="'+k+'"]');if(fdi)fdi.classList.toggle('on',L!==''&&T!=='');ti.placeholder='—';
+    var pb=prevBase(k),ageH=pb&&isFinite(pb.ts)?(Date.now()-pb.ts)/3600000:0,old=ageH>26;document.getElementById('pv-'+k).textContent=(st.status==='stop'?'ก่อน (ไม่ใช้งาน) ':'ก่อน ')+(pl!=null?fmtN(pl):'—');var pw=document.getElementById('pw-'+k);if(pw){pw.textContent=(pb?whenTxt(pb):'')+(pt!=null?(pb?' · ':'')+pt.toFixed(1)+'°':'')+(pb&&old?' · '+(ageH<48?'เมื่อวาน':Math.floor(ageH/24)+' วันก่อน'):'');pw.classList.toggle('old',old);if(lastStale()&&pw){pw.textContent='ค่าในเครื่องยังไม่อัปเดต · กดปุ่มดึงค่าล่าสุด';pw.classList.add('old')}}var rb=document.getElementById('rf');if(rb)rb.classList.toggle('stale',lastStale());
     var c=document.getElementById('d-'+k),lv=L!==''&&!isNaN(+L)?+L:null;
     if(lv!=null&&pl!=null&&!old&&String(Math.round(lv)).length>=String(Math.round(pl)).length){var d=Math.round(lv-pl);c.hidden=false;c.textContent=(d>0?'+':d<0?'−':'±')+fmtN(Math.abs(d));c.className='dchip'+(dk[k]?' bad':d>0?' up':'')}else c.hidden=true;
     var tv=T!==''&&!isNaN(+T)?+T:null,tf=ti.closest('.fld'),hot=tv!=null&&tv>tHigh(k);tf.classList.toggle('hot',hot);tf.querySelector('.k span').textContent=hot?'สูงเกิน '+tHigh(k)+'°':'อุณหภูมิ';var lf=li.closest('.fld'),lo=lowNow(k),under=lv!=null&&String(Math.round(lv)).length>=String(lo).length&&lv<lo;lf.classList.toggle('hot',under);lf.querySelector('.k span').textContent=under?'ต่ำกว่า '+fmtN(lo):'ระดับ';
@@ -715,12 +727,12 @@ function rulerTo(v,smooth){if(!R.cfg)return;var i=Math.max(0,Math.min(R.cfg.n,Ma
 function sheetHTML(){return '<div class="scrim" id="scrim"></div><div class="sheet" id="sheet" data-m="slide" aria-hidden="true"><div class="grab"></div>'+
   '<div class="kh"><span class="nm" id="k-nm"></span><span class="lb" id="k-lb"></span><span class="steps" id="steps"></span></div>'+
   '<div class="disp"><div class="prev"><span id="k-pl">ครั้งก่อน</span><b id="k-prev">—</b></div><div class="big" id="k-big"></div></div>'+
-  '<div class="kwarn" id="k-warn" hidden></div><div class="kmode" id="kmode"><button type="button" data-m="slide">'+SVI(IC2.slide)+' เลื่อน · Slide</button><button type="button" data-m="type">'+SVI(IC2.keys)+' พิมพ์ · Type</button></div>'+
+  '<div class="kwarn" id="k-warn" hidden></div><div class="kmode" id="kmode"><button type="button" data-m="slide">'+SVI(IC2.slide)+' เลื่อน</button><button type="button" data-m="type">'+SVI(IC2.keys)+' พิมพ์</button></div>'+
   '<div class="rulerw"><button type="button" class="kbtn" data-n="-1">−<small id="st-a">25</small></button><div class="ruler"><div class="rtrack" id="rtrack"><div class="rin" id="rin"></div></div><div class="needle2"></div></div><button type="button" class="kbtn" data-n="1">+<small id="st-b">25</small></button></div>'+
   '<div class="hint2" id="hint2"></div>'+
-  '<div class="slidenx"><button type="button" class="kbtn" id="k-same" data-ok="same">'+SVI(IC2.check)+' ค่าเดิม<small>Same as before</small></button><button type="button" class="nx" data-k="n">ถัดไป '+SVI(IC2.next,18)+'<small>Next</small></button></div>'+
+  '<div class="slidenx"><button type="button" class="kbtn" id="k-same" data-ok="same">'+SVI(IC2.check)+' ค่าเดิม</button><button type="button" class="nx" data-k="n">ถัดไป '+SVI(IC2.next,18)+'</button></div>'+
   '<div class="quick" id="quick"></div><div class="keys" id="keys">'+['1','2','3'].map(function(x){return '<button type="button" class="kbtn" data-k="'+x+'">'+x+'</button>'}).join('')+'<button type="button" class="kbtn cl" data-k="c">ล้าง</button>'+
-  ['4','5','6'].map(function(x){return '<button type="button" class="kbtn" data-k="'+x+'">'+x+'</button>'}).join('')+'<button type="button" class="nx" data-k="n">ถัดไป '+SVI(IC2.next,18)+'<small>Next</small></button>'+
+  ['4','5','6'].map(function(x){return '<button type="button" class="kbtn" data-k="'+x+'">'+x+'</button>'}).join('')+'<button type="button" class="nx" data-k="n">ถัดไป '+SVI(IC2.next,18)+'</button>'+
   ['7','8','9','.','0'].map(function(x){return '<button type="button" class="kbtn" data-k="'+x+'">'+x+'</button>'}).join('')+'<button type="button" class="kbtn bk" data-k="b" aria-label="ลบ">'+SVI(IC2.back,24)+'</button></div></div>'}
 function sheetSetup(){if(document.getElementById('sheet'))return;document.body.insertAdjacentHTML('beforeend',sheetHTML());
   document.getElementById('scrim').onclick=kClose;
