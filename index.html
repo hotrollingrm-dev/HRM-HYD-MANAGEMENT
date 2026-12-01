@@ -306,7 +306,7 @@ var BOOT={machine:'HRM Process',dayStart:'08:00',dayEnd:'20:00',recorders:[],mem
 var DROP_REASONS=[['narrow','รีดงานหน้าแคบ มีการใช้น้ำมันเยอะ'],['liner','รีดงาน Liner (มีการตัด+Edger) มีการใช้น้ำมันเยอะ'],['slow_return','น้ำมันไหลกลับแทงก์ช้า'],['mt_drain','มี Drain จาก Maintenance'],['leak','น้ำมันรั่ว'],['parts','เปลี่ยน/ซ่อมอุปกรณ์'],['other','ระบุเอง']];
 var LAST={last:{},rates:{servo:5,auxiliary:4,lubrication:4}};try{var _l=JSON.parse(localStorage.getItem('hrmMob_last')||'null');if(_l&&_l.last)LAST=_l}catch(_){}
 function saveLast(){try{localStorage.setItem('hrmMob_last',JSON.stringify(LAST))}catch(_){}}
-function loadLast(){if(typeof call!=='function')return;call('phoneLast',[getCode()]).then(function(r){if(r&&r.ok){LAST={last:r.last||{},rates:r.rates||LAST.rates,scale:r.scale||{},tempHigh:r.tempHigh,tempHighs:r.tempHighs||{},swing:r.swing||{}};saveLast();dropUI()}},function(){})}
+function loadLast(){if(typeof call!=='function')return;_lastAt=Date.now();call('phoneLast',[getCode()]).then(function(r){if(r&&r.ok){LAST={last:r.last||{},rates:r.rates||LAST.rates,scale:r.scale||{},tempHigh:r.tempHigh,tempHighs:r.tempHighs||{},swing:r.swing||{}};saveLast();dropUI()}},function(){})}
 function readTs(date,time,shift){var d=/^(\d{4})-(\d{2})-(\d{2})$/.exec(date||''),t=/^(\d{1,2}):(\d{2})$/.exec(time||'');if(!d||!t)return null;var ms=Date.UTC(+d[1],+d[2]-1,+d[3],+t[1],+t[2])-7*3600000;
   if(shift==='night'&&(+t[1]*60+ +t[2])<hm(BOOT.dayStart))ms+=86400000;return ms}
 function drops(){var ts=readTs(document.getElementById('f-date')?document.getElementById('f-date').value:'',val('f-time'),st.shift),out=[];if(ts==null)return out;
@@ -316,7 +316,7 @@ function drops(){var ts=readTs(document.getElementById('f-date')?document.getEle
 function dropUI(clicked){try{paintCols()}catch(_){}var c=document.getElementById('drop-card');if(!c)return;var l=st.mode==='act'?[]:drops();c.hidden=!l.length;if(!l.length){return}
   document.getElementById('drop-list').innerHTML=l.map(function(x){return '<div class="drop-it"><b>'+esc(x.name)+'</b><span>'+x.from+' → '+(x.from-x.drop)+' L · ลด '+x.drop+' L ใน '+x.hrs+' ชม. ('+x.rate+' L/ชม.)</span></div>'}).join('');
   var tx=document.getElementById('f-droptext');tx.hidden=st.drop!=='other';if(clicked&&st.drop==='other')tx.focus()}
-var PAGE_VER='v1.9.7';
+var PAGE_VER='v1.9.8';
 /* the team comes from the recorder's name (Settings → Members & teams on the PC) */
 function teamOf(n){var k=String(n||'').toUpperCase(),l=BOOT.members||[];for(var i=0;i<l.length;i++)if(l[i].name===k)return l[i].team||'';return ''}
 function teamShow(){var t=teamOf(document.getElementById('f-rec')?document.getElementById('f-rec').value:''),el=document.getElementById('team-badge');st.team=t;if(el){el.textContent=t?'ทีม '+t+' · Team '+t:'ทีมจะขึ้นเองตามชื่อ';el.className='team-badge'+(t?' on':'')}}
@@ -407,10 +407,22 @@ function form(){var ns=nowShift();st.shift=ns.shift;st.date=ns.date;var d=new Da
   segs();modeUI();recSetup();['f-before','f-after'].forEach(function(id){document.getElementById(id).addEventListener('input',leakCalc)});var t=document.getElementById('f-time');t.addEventListener('input',function(){var v=t.value.replace(/[^0-9]/g,'').slice(0,4);if(v.length>=3)v=v.slice(0,2)+':'+v.slice(2);t.value=v});
   document.querySelectorAll('input,textarea,select').forEach(function(i){i.addEventListener(i.tagName==='SELECT'?'change':'input',function(){i.classList.remove('bad');showErr('')})});
   document.getElementById('recent').addEventListener('click',function(e){var b=e.target.closest&&e.target.closest('[data-x]');if(b)takeBack(b.dataset.id,b.dataset.x==='edit')});
-  SYS.forEach(function(s){document.getElementById('f-'+s[2]).addEventListener('input',function(){dropUI()})});['f-time','f-date'].forEach(function(id){var x=document.getElementById(id);if(x){x.addEventListener('input',function(){dropUI()});x.addEventListener('change',function(){dropUI()})}});
+  SYS.forEach(function(s){document.getElementById('f-'+s[2]).addEventListener('input',function(){dropUI()})});['f-time','f-date'].forEach(function(id){var x=document.getElementById(id);if(x){x.addEventListener('input',function(){st.dtHand=1;dropUI()});x.addEventListener('change',function(){dropUI()})}});
   ['f-before','f-after','f-drained'].forEach(function(id){var x=document.getElementById(id);if(x){x.readOnly=true;x.setAttribute('inputmode','none');x.classList.add('fv')}});
   sheetSetup();bootFx();loadRecent();renderPend();flush(false);loadLast()}
-function segs(){[['seg-shift','shift'],['dropreasons','drop'],['seg-status','status'],['seg-mode','mode'],['seg-act','act'],['seg-rsys','rsys'],['reasons','reason']].forEach(function(p){var g=document.getElementById(p[0]);if(!g)return;[].forEach.call(g.children,function(b){b.setAttribute('aria-pressed',String(st[p[1]]===b.dataset.v));b.onclick=function(){st[p[1]]=b.dataset.v;segs();if(p[1]==='status')try{dropUI()}catch(e){}dropUI(p[1]==='drop');if(p[1]==='mode'||p[1]==='act'||p[1]==='rsys'||p[1]==='reason')modeUI(p[1])}})})}
+/* the phone app can stay open for days (resumed from the background without a reload):
+   keep the shift date/time on "now" unless the user set them by hand, and re-read the latest levels from the server,
+   so a reading is never compared with an old value from the day the page was first opened */
+var _lastAt=0;
+function freshen(force){if(!document.getElementById('f-date'))return;
+  if(!st.dtHand){var ns=nowShift(),d=new Date(),fd=document.getElementById('f-date'),ft=document.getElementById('f-time');
+    if(fd.value!==ns.date||st.shift!==ns.shift){st.date=ns.date;st.shift=ns.shift;fd.value=ns.date;try{segs()}catch(_){}}
+    fd.max=ymd(d);if(ft&&document.activeElement!==ft)ft.value=pad(d.getHours())+':'+pad(d.getMinutes())}
+  if(force||Date.now()-_lastAt>120000)loadLast();else dropUI()}
+document.addEventListener('visibilitychange',function(){if(document.visibilityState==='visible')freshen(true)});
+window.addEventListener('pageshow',function(e){if(e.persisted)freshen(true)});window.addEventListener('focus',function(){freshen(false)});
+setInterval(function(){if(document.visibilityState==='visible')freshen(false)},60000);
+function segs(){[['seg-shift','shift'],['dropreasons','drop'],['seg-status','status'],['seg-mode','mode'],['seg-act','act'],['seg-rsys','rsys'],['reasons','reason']].forEach(function(p){var g=document.getElementById(p[0]);if(!g)return;[].forEach.call(g.children,function(b){b.setAttribute('aria-pressed',String(st[p[1]]===b.dataset.v));b.onclick=function(){st[p[1]]=b.dataset.v;if(p[1]==='shift')st.dtHand=1;segs();if(p[1]==='status')try{dropUI()}catch(e){}dropUI(p[1]==='drop');if(p[1]==='mode'||p[1]==='act'||p[1]==='rsys'||p[1]==='reason')modeUI(p[1])}})})}
 function actOf(){return ACTS.filter(function(a){return a[0]===st.act})[0]}
 function modeUI(changed){var ac=st.mode==='act';if(typeof kClose==='function'&&changed)kClose();document.getElementById('m-read').hidden=ac;document.getElementById('m-act').hidden=!ac;document.getElementById('statuswrap').hidden=ac;
   var A=actOf(),t=st.act;document.getElementById('ttl').textContent=ac?actTitle(A):'บันทึกระดับน้ำมัน';
@@ -482,7 +494,7 @@ function send(){showErr('');[].forEach.call(document.querySelectorAll('.bad'),fu
   var m=/^([01]\d|2[0-3]):([0-5]\d)$/.exec(time);if(!m)return bad('f-time',ERR.bad_time);var mins=+m[1]*60+ +m[2],ds=hm(BOOT.dayStart),de=hm(BOOT.dayEnd);
   if(st.shift==='day'?!(mins>=ds&&mins<de):!(mins>=de||mins<ds))return bad('f-time',ERR.time_shift);
   if(!rec)return bad('f-rec',ERR.no_recorder);if((BOOT.recorders||[]).indexOf(rec)<0)return bad('f-rec',ERR.bad_recorder+': '+(BOOT.recorders||[]).join(', '));teamShow();if(!st.team)return bad('f-rec',ERR.bad_team);
-  var rts=readTs(date,time,st.shift);SYS.forEach(function(s){if(r[s[2]]!==''&&rts!=null){var p=LAST.last[s[0]];if(!p||p.ts<=rts)LAST.last[s[0]]={level:+r[s[2]],ts:rts,temp:r[s[3]]!==''?+r[s[3]]:(p&&p.temp)}}});saveLast();
+  var rts=readTs(date,time,st.shift);SYS.forEach(function(s){if(r[s[2]]!==''&&rts!=null){var p=LAST.last[s[0]],ss=st.status==='stop'?'stop':'run',by=(p&&p.by)||{};if(!by[ss]||by[ss].ts<=rts)by[ss]={level:+r[s[2]],ts:rts};if(!p||p.ts<=rts)LAST.last[s[0]]={level:+r[s[2]],ts:rts,status:ss,by:by,temp:r[s[3]]!==''?+r[s[3]]:(p&&p.temp)};else p.by=by}});saveLast();st.dtHand=0;
   kClose();SYS.forEach(function(s){if(r[s[3]]!==''&&!isNaN(+r[s[3]]))TP[s[0]]=+r[s[3]]});LS.set('tprev',JSON.stringify(TP));
   LS.set('rec',rec);var q=queue();q.push(r);saveQ(q);st.replaces='';st.drop='';var dtx=document.getElementById('f-droptext');if(dtx)dtx.value='';clearVals();segs();dropUI();renderPend();
   var b=document.getElementById('send');b.disabled=true;b.textContent='กำลังส่ง…';
@@ -621,9 +633,9 @@ var _flash={};
 function paintCols(){if(!document.getElementById('col-servo'))return;var dl=st.mode==='act'?[]:drops(),dk={};dl.forEach(function(x){dk[x.id]=1});var n=0;
   SYS.forEach(function(s){var k=s[0],L=val('f-'+s[2]),T=val('f-'+s[3]),pl=prevL(k),pt=prevT(k);if(L!=='')n++;if(T!=='')n++;
     var li=document.getElementById('f-'+s[2]),ti=document.getElementById('f-'+s[3]);li.placeholder=pl!=null?fmtN(pl):'—';ti.placeholder=pt!=null?pt.toFixed(1):'—';
-    document.getElementById('pv-'+k).textContent=(st.status==='stop'?'ก่อน (ไม่ใช้งาน) ':'ก่อน ')+(pl!=null?fmtN(pl):'—');
+    var pb=prevBase(k),ageH=pb&&isFinite(pb.ts)?(Date.now()-pb.ts)/3600000:0,old=ageH>26;document.getElementById('pv-'+k).textContent=(st.status==='stop'?'ก่อน (ไม่ใช้งาน) ':'ก่อน ')+(pl!=null?fmtN(pl):'—')+(old?' · '+(ageH<48?'เมื่อวาน':Math.floor(ageH/24)+' วันก่อน'):'');
     var c=document.getElementById('d-'+k),lv=L!==''&&!isNaN(+L)?+L:null;
-    if(lv!=null&&pl!=null&&String(Math.round(lv)).length>=String(Math.round(pl)).length){var d=Math.round(lv-pl);c.hidden=false;c.textContent=(d>0?'+':d<0?'−':'±')+fmtN(Math.abs(d));c.className='dchip'+(dk[k]?' bad':d>0?' up':'')}else c.hidden=true;
+    if(lv!=null&&pl!=null&&!old&&String(Math.round(lv)).length>=String(Math.round(pl)).length){var d=Math.round(lv-pl);c.hidden=false;c.textContent=(d>0?'+':d<0?'−':'±')+fmtN(Math.abs(d));c.className='dchip'+(dk[k]?' bad':d>0?' up':'')}else c.hidden=true;
     var tv=T!==''&&!isNaN(+T)?+T:null,tf=ti.closest('.fld'),hot=tv!=null&&tv>tHigh(k);tf.classList.toggle('hot',hot);tf.querySelector('.k span').textContent=hot?'สูงเกิน '+tHigh(k)+'°':'อุณหภูมิ';var lf=li.closest('.fld'),lo=lowNow(k),under=lv!=null&&String(Math.round(lv)).length>=String(lo).length&&lv<lo;lf.classList.toggle('hot',under);lf.querySelector('.k span').textContent=under?'ต่ำกว่า '+fmtN(lo):'ระดับ';
     setLevel(k,lv!=null&&String(Math.round(lv)).length>=String(Math.round(pl||lv)).length?lv:pl);setTemp(k,T!==''&&!isNaN(+T)?+T:pt);
     var col=document.getElementById('col-'+k);col.classList.toggle('abn',!!dk[k]);if(dk[k]&&!_flash[k]){col.classList.remove('flash');void col.offsetWidth;col.classList.add('flash')}_flash[k]=!!dk[k]});
